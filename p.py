@@ -20,8 +20,8 @@ class GitGUI(ctk.CTk):
         self.repo_path = ctk.StringVar()
         self.commit_msg = ctk.StringVar()
         self.branch_name = ctk.StringVar()
-        self.current_branch = ctk.StringVar(value="Branche : —")
-        self.branch_list = ctk.StringVar(value="—")
+        self.current_branch = ctk.StringVar(value="Branche : main")
+        self.branch_list = ctk.StringVar(value="main")
         self.remote_url = ctk.StringVar()
 
         self.build_ui()
@@ -98,7 +98,7 @@ class GitGUI(ctk.CTk):
 
         selector = ctk.CTkFrame(frame, fg_color="transparent")
         selector.pack(fill="x", padx=10, pady=5)
-        self.branch_menu = ctk.CTkOptionMenu(selector, variable=self.branch_list, values=["—"], width=300)
+        self.branch_menu = ctk.CTkOptionMenu(selector, variable=self.branch_list, values=["main"], width=300)
         self.branch_menu.pack(side="left", padx=5)
         ctk.CTkButton(selector, text="Changer", width=120, command=self.git_checkout_selected).pack(side="left", padx=10)
 
@@ -122,7 +122,12 @@ class GitGUI(ctk.CTk):
             self.output.insert("end", f"$ {cmd}\n{out}\n")
             self.update_branch()
         except subprocess.CalledProcessError as e:
-            self.output.insert("end", e.output + "\n")
+            output = e.output
+            self.output.insert("end", output + "\n")
+            # Si le push échoue car branche sans upstream, on corrige automatiquement
+            if 'no upstream branch' in output.lower() and 'push' in cmd.lower():
+                current = self.branch_list.get()
+                self.run_git(f"git push -u origin {current}")
 
     def select_repo(self):
         path = filedialog.askdirectory()
@@ -133,10 +138,12 @@ class GitGUI(ctk.CTk):
     def update_branch(self):
         try:
             b = subprocess.check_output("git branch --show-current", cwd=self.repo_path.get(), shell=True, text=True).strip()
+            if not b:
+                b = "main"
             self.current_branch.set(f"Branche : {b}")
             self.update_branch_list()
         except:
-            self.current_branch.set("Branche : —")
+            self.current_branch.set("Branche : main")
 
     def update_branch_list(self):
         try:
@@ -151,7 +158,7 @@ class GitGUI(ctk.CTk):
             pass
 
     # ===== Commands =====
-    def git_init(self): self.run_git("git init")
+    def git_init(self): self.run_git("git init -b main")
     def git_add(self): self.run_git("git add .")
     def git_status(self): self.run_git("git status")
 
